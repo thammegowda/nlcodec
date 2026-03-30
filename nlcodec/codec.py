@@ -647,6 +647,14 @@ def learn_vocab(inp, level, model, vocab_size, min_freq=1, term_freqs=False,
     else:
         log.info(f"level={level} => user given min_freq={min_freq}")
     log.info(f"Learn Vocab for level={level} and store at {model}")
+
+    # Try C++ backend for BPE (much faster)
+    if level == 'bpe' and not term_freqs:
+        try:
+            return _learn_vocab_cpp(inp, model, vocab_size, min_freq, min_co_ev, char_coverage)
+        except Exception as e:
+            log.info(f"C++ backend unavailable ({e}), falling back to Python")
+
     if isinstance(inp, (list, tuple)):
         log.info(f"data ={inp[:10]} ... + ({len(inp) - 10} more items)")
     else:
@@ -662,6 +670,41 @@ def learn_vocab(inp, level, model, vocab_size, min_freq=1, term_freqs=False,
     if model:
         Scheme(table).save(out=model)
     return table
+
+
+def _learn_vocab_cpp(inp, model, vocab_size, min_freq, min_co_ev, char_coverage):
+    """Use the C++ backend for BPE learning."""
+    from pathlib import Path as _Path
+    import _nlcodec_cpp as nc
+
+    model_path = str(model) if model else ""
+
+    # Determine input type
+    if isinstance(inp, (str, _Path)):
+        # Single file path
+        nc.learn_bpe_from_file(
+            input_path=str(inp), model_path=model_path,
+            vocab_size=vocab_size, min_freq=min_freq,
+            min_co_ev=min_co_ev, char_coverage=char_coverage)
+    elif hasattr(inp, 'name') and hasattr(inp, 'read') and inp.name != '<stdin>':
+        # File-like object with a real path — use the fast file reader
+        nc.learn_bpe_from_file(
+            input_path=inp.name, model_path=model_path,
+            vocab_size=vocab_size, min_freq=min_freq,
+            min_co_ev=min_co_ev, char_coverage=char_coverage)
+    else:
+        # Iterator/generator of lines — materialize and pass
+        lines = [l.rstrip('\n') for l in inp] if not isinstance(inp, list) else inp
+        nc.learn_bpe_from_lines(
+            lines=lines, model_path=model_path,
+            vocab_size=vocab_size, min_freq=min_freq,
+            min_co_ev=min_co_ev, char_coverage=char_coverage)
+
+    # Load the saved vocab back as Python Type objects for compatibility
+    if model:
+        types, meta = Type.read_vocab(model_path)
+        return types
+    return []
 
 
 def load_scheme(path: Union[str, Path, TextIO]) -> EncoderScheme:

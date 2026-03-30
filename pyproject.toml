@@ -1,0 +1,25 @@
+[build-system]
+requires = ["scikit-build-core>=0.5", "pybind11>=2.12"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "nlcodec"
+version = "0.6.0"
+description = "NLP Encoding schemes with fast C++ BPE trainer"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.8"
+authors = [{name = "Thamme Gowda", email = "tgowdan@gmail.com"}]
+dependencies = []
+
+[project.scripts]
+nlcodec = "nlcodec.__main__:main"
+
+[tool.scikit-build]
+cmake.source-dir = "csrc"
+wheel.packages = ["nlcodec"]
+build-dir = "build/{wheel_tag}"
+
+[tool.scikit-build.cmake.define]
+NLCODEC_BUILD_PYBIND = "ON"
+NLCODEC_BUILD_TESTS = "OFF"

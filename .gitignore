@@ -48,6 +48,10 @@ target/
 # celery beat schedule file
 celerybeat-schedule
 
+# Benchmark data and model outputs
+benchmark/data/
+benchmark/runs/
+
 # SageMath parsed files
 *.sage.py
 
